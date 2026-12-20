@@ -20,6 +20,9 @@ on:
     # Every 1 hour.  GitHub Actions cron is in UTC.
     - cron: "0 */1 * * *"
   workflow_dispatch: {}     # allow manual runs from the Actions tab
+  push:                     # TEMPORARY: verification run for this branch
+    branches: [claude/wonderful-bell-4k5lfy]
+    paths: [probe.py, requirements.txt, .github/workflows/probe-v2ray.yml]
 
 permissions:
   contents: write           # required to commit the JSON back to main
