@@ -4,8 +4,9 @@
 #
 # Two-stage architecture:
 #   Stage 1 (probe.py) — fast TCP + TLS + WebSocket Upgrade + protocol
-#   handshakes; reduces 5000 raw subscription entries to ~200-500 that
-#   look alive on the wire.
+#   handshakes (and a QUIC handshake for Hysteria2); reduces ~15000 raw
+#   subscription entries of every protocol to the ones that look alive
+#   on the wire.
 #
 #   Stage 2 (xray-core) — for every Stage 1 survivor, spawns a real
 #   xray-core process with that server as outbound and verifies an
@@ -31,7 +32,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 25     # whole job, including network
+    timeout-minutes: 45     # whole job, including network
 
     steps:
       - name: Check out repo
@@ -52,14 +53,18 @@ jobs:
       # an HTTP request can travel through it.  Without xray installed,
       # probe.py falls back to Stage-1-only output (TCP + TLS + WS
       # Upgrade), which still works but lets through false positives.
-      # The tarball is ~10 MB and pinned to a specific release for
-      # reproducibility — bump XRAY_VERSION when you want to upgrade.
+      # xray-core v26+ is required: it is the first release that speaks
+      # every protocol the prober publishes (VMess, VLESS incl. Reality /
+      # XHTTP, Trojan, Shadowsocks-2022, Hysteria2, SOCKS, WireGuard).
+      # Pinned for reproducibility, falling back to the latest release if
+      # the pinned asset is ever unavailable.
       - name: Install xray-core
         env:
-          XRAY_VERSION: 1.8.24
+          XRAY_VERSION: 26.3.27
         run: |
           set -e
-          curl -sSL "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip" -o /tmp/xray.zip
+          curl -fsSL "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip" -o /tmp/xray.zip \
+            || curl -fsSL "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip" -o /tmp/xray.zip
           mkdir -p /tmp/xray
           unzip -o /tmp/xray.zip -d /tmp/xray >/dev/null
           sudo install -m 0755 /tmp/xray/xray /usr/local/bin/xray
